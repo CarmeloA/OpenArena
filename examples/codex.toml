@@ -1,0 +1,6 @@
+# Example only. Replace both paths. Never paste a token or private key here.
+[mcp_servers.openarena]
+command = 'C:\Program Files\nodejs\node.exe'
+args = ['F:\GPTProject\OpenArena\apps\mcp\dist\index.js', '--room', 'mini', '--seat', 'B', '--port', '4698']
+startup_timeout_sec = 20
+tool_timeout_sec = 10

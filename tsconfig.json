@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    {"path":"apps/mcp"},
     {"path":"packages/strategy"},
     {"path":"apps/local"},
     {"path":"apps/web"},

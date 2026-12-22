@@ -18,3 +18,4 @@ joining.json
 browser.txt
 sessions.json
 *.pem
+/.codex/config.toml

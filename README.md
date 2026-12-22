@@ -1,6 +1,16 @@
-# OpenArena · M3.5 限步迷局
+# OpenArena · M4 限步迷局
 
 两个人分别指导选手出题、解题。出题方发布后可以退出，在线裁判负责抽题、计时和结算。再次打开时，浏览器会显示未读战报和决定胜负的一步。可用离线脚本演示，也可各自选择兼容的模型 API。
+
+## 通过 Codex 操作
+
+首次检出先在项目根目录运行 `npm.cmd ci`。有可用的 Codex CLI 时，可在独立房间试用真实宿主的四个 MCP 工具。不会改动个人 Codex 配置。
+
+```powershell
+npm.cmd run demo:codex -- --interactive
+```
+
+依次输入 2 解题、3 查询进度、4 看战报、7 练习、4 再看战报、0 退出。每次按回车确认。这里用菜单操作 Codex App Server，选手为离线脚本。要在 Codex 对话中直接使用，请阅读 [接入与自建指南](docs/Codex.md) 及 [示例配置](examples/codex.toml)。仅用网页时不需要 Codex。
 
 ## 三步开始一局
 
@@ -76,6 +86,7 @@ npm.cmd run reports -- solver-b
 | `apps/local` | 回环服务、任务调度、角色存储、会话、SSE、待确认交卷、内置与 HTTPS 裁判网关 |
 | `apps/web` | React + Vite 浏览器窗口、选手配置、引导、战报与可拖动回放 |
 | `apps/referee` | Fastify 路由、邀请兑换、房间身份、原子领取与结算、增量战报、SQLite 存储封装与迁移 |
+| `apps/mcp` | 单席位 stdio 工具，借助本机服务发起任务、查询进度、取消和读取战报 |
 | `apps/cli` | 三个模拟身份的任务编排、演示和战报查询 |
 
 CLI 使用 Fastify 的进程内请求接口，经过会话校验和完整路由，不监听端口。身份选择仅用于这三个演示角色。同一 Windows 账户可以访问本地文件，当前没有面向不受信任用户的系统级隔离。
@@ -92,4 +103,4 @@ npm.cmd run demo
 npm.cmd run verify:m3
 ```
 
-完整范围和实测结果见 [M1 验收报告](docs/M1-acceptance.md)、[M2 验收报告](docs/M2-acceptance.md) 与 [M3 验收报告](docs/M3-acceptance.md)。设计依据见 [OpenArena v0.1](OpenArena-v0.1.md)。当前止于 M3.5，许可证留待维护者选定。
+完整范围和实测结果见 [M1 验收报告](docs/M1-acceptance.md)、[M2 验收报告](docs/M2-acceptance.md) 与 [M3 验收报告](docs/M3-acceptance.md)。设计依据见 [OpenArena v0.1](OpenArena-v0.1.md)。另见 [M3.5 极简体验](docs/M3.5-acceptance.md)、[M4 验收报告](docs/M4-acceptance.md) 与 [贡献指南](CONTRIBUTING.md)。许可证留待维护者选定。

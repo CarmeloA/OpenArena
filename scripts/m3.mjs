@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 
-const verify = process.argv.includes("--verify");
+const codex = process.argv.includes("--codex");
+const verify = codex || process.argv.includes("--verify");
 const compact = process.argv.includes("--compact");
 const name = verify
   ? "check-" + randomUUID().slice(0, 8)
@@ -127,6 +128,21 @@ async function run() {
   await waitFor("A", (s) => !s.busy && s.jobs[0]?.phase === "published");
   await stop(a);
   console.log("通过：A 已发布并退出，裁判和 B 仍运行");
+  if (codex) {
+    const { codexDemo } = await import("./codex-host.mjs");
+    return codexDemo(name, port("B"), async (practiceOf) => {
+      const { id } = await api("B", "jobs", {
+        ...task("solver", "private-turn"),
+        practiceOf,
+        manual: true,
+      });
+      await waitFor(
+        "B",
+        (s) => s.jobs[0]?.id === id && s.jobs[0].phase === "waiting",
+      );
+      return id;
+    });
+  }
   const { id } = await api("B", "jobs", {
     ...task("solver", "B-only"),
     manual: true,
