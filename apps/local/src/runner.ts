@@ -57,7 +57,11 @@ export class Runner {
     await this.gateway.sync();
     for (const store of this.stores)
       for (const job of store.jobs) {
-        if (["settled", "cancelled", "failed", "published"].includes(job.phase))
+        if (
+          ["settled", "cancelled", "failed", "published", "queued"].includes(
+            job.phase,
+          )
+        )
           continue;
         if (
           job.attemptId &&
@@ -75,6 +79,10 @@ export class Runner {
   start(store: LocalStore, input: Start) {
     if (this.active)
       throw new ArenaError("BUSY", "本机已有任务，请等待完成后再试", 409);
+    if (!this.gateway.online)
+      throw new ArenaError("OFFLINE", "裁判暂未连接，恢复后再发起任务", 503);
+    if (store.queued.length)
+      throw new ArenaError("PENDING", "上一份交卷还在等待裁判确认", 409);
     const { role, note, practiceOf, manual } = input;
     if (
       practiceOf &&
@@ -140,7 +148,7 @@ export class Runner {
     if (!a || a.store !== store || a.job.id !== id)
       throw new ArenaError("NOT_ACTIVE", "任务不存在或已结束", 404);
     if (text === undefined) {
-      if (["submitted", "settled", "published"].includes(a.job.phase))
+      if (["submitted", "settled", "published", "queued"].includes(a.job.phase))
         throw new ArenaError("ENDED", "已提交，不能取消");
       a.controller.abort();
     } else if (a.resume) a.resume(text);
@@ -173,7 +181,7 @@ export class Runner {
       if (author) await this.publish(a, seed, { deadline, signal });
       else await this.solve(a, seed);
     } catch (error) {
-      if (job.attemptId && job.phase !== "submitted")
+      if (job.attemptId && job.phase !== "submitted" && job.phase !== "queued")
         await this.gateway.abandon(store, job.attemptId).catch(() => undefined);
       const e =
         error instanceof ArenaError
@@ -315,7 +323,8 @@ export class Runner {
     });
     checkBudget({ signal, deadline });
     checkRoute(challenge, answer.moves, snapshot.guide);
-    const response = await this.gateway.submit(store, attemptId, answer);
+    const response = await this.gateway.submit(store, job, answer);
+    if (!response) return;
     if (response.outcome === "solved" || response.outcome === "wrong")
       store.save(job, { phase: "submitted" });
     store.save(job, { phase: "settled" });

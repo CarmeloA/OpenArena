@@ -36,6 +36,7 @@ export const phases = {
   claimed: "已领取",
   waiting: "等待补充指导",
   solving: "选手解题中",
+  queued: "交卷待确认",
   submitted: "已提交",
   settled: "已结算",
   failed: "任务失败",

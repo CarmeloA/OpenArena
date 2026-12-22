@@ -204,6 +204,7 @@ export type Phase =
   | "claimed"
   | "waiting"
   | "solving"
+  | "queued"
   | "submitted"
   | "settled"
   | "failed"
@@ -222,6 +223,14 @@ export type Job = {
 };
 export type Entry = Report & { read: boolean };
 export type State = {
+  room?: {
+    name: string;
+    id: string;
+    online: boolean;
+    queued: number;
+    cursor: number;
+    issue: string;
+  };
   identity: string;
   profiles: Profile[];
   choices: Choices;

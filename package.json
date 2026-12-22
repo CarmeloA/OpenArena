@@ -11,11 +11,15 @@
     "node": "^24.14.0"
   },
   "scripts": {
-    "format": "prettier --write \"{apps,packages}/*/src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" vitest.config.ts",
+    "format": "prettier --write \"{apps,packages}/*/src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"scripts/*.mjs\" vitest.config.ts",
     "typecheck": "tsc -p tsconfig.check.json --noEmit",
     "test": "vitest run",
     "build": "tsc -b && vite build apps/web",
     "dev": "npm run build --silent && node apps/local/dist/main.js",
+    "room:host": "tsc -b apps/referee && node apps/referee/dist/host.js",
+    "room:client": "npm run build --silent && node apps/local/dist/client.js",
+    "demo:m3": "npm run build --silent && node scripts/m3.mjs",
+    "verify:m3": "npm run build --silent && node scripts/m3.mjs --verify",
     "demo": "tsc -b apps/cli && node apps/cli/dist/index.js demo",
     "reports": "tsc -b apps/cli && node apps/cli/dist/index.js reports",
     "cli": "tsc -b apps/cli && node apps/cli/dist/index.js"

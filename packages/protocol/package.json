@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./room": {
+      "source": "./src/room.ts",
+      "types": "./dist/room.d.ts",
+      "default": "./dist/room.js"
+    },
     "./author": {
       "source": "./src/author.ts",
       "types": "./dist/author.d.ts",

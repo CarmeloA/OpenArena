@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   ArenaError,
   type Attempt,
@@ -42,6 +42,44 @@ export class Arena {
     private readonly labels: ReadonlyMap<string, string> = new Map(),
   ) {}
 
+  // Receipt and mutation share a write transaction. Replays return the original
+  // lease (including its original deadline), never a second random draw.
+  private once<T>(
+    actor: string,
+    operation: string,
+    key: string | undefined,
+    body: unknown,
+    work: () => T,
+  ): T {
+    return this.db.transaction(() => {
+      if (!key) return work();
+      const digest = createHash("sha256")
+        .update(JSON.stringify(body))
+        .digest("hex");
+      const prior = this.db.get<{ digest: string; response: string }>(
+        "SELECT digest,response FROM receipts WHERE actor=? AND operation=? AND request_key=?",
+        actor,
+        operation,
+        key,
+      );
+      if (prior) {
+        if (prior.digest !== digest)
+          throw new ArenaError("KEY_CONFLICT", "同一请求编号不能变更内容", 409);
+        return JSON.parse(prior.response) as T;
+      }
+      const result = work();
+      this.db.run(
+        "INSERT INTO receipts VALUES(?,?,?,?,?)",
+        actor,
+        operation,
+        key,
+        digest,
+        JSON.stringify(result),
+      );
+      return result;
+    });
+  }
+
   private event(
     challenge: string,
     attempt: string | null,
@@ -64,6 +102,7 @@ export class Arena {
     data: unknown,
     now: number,
     capability: Source["capability"] = "script",
+    key?: string,
   ) {
     const type =
       data && typeof data === "object" && "type" in data
@@ -72,7 +111,7 @@ export class Arena {
     const rules = rulesFor(type);
     const { submission } = rules.validate(data, this.limits);
     const canonical = rules.canonical(submission);
-    return this.db.transaction(() => {
+    return this.once(author, "publish", key, [submission, capability], () => {
       if (
         this.db.get("SELECT 1 FROM challenges WHERE canonical=?", canonical)
       ) {
@@ -105,8 +144,9 @@ export class Arena {
     now: number,
     practiceOf?: string,
     source?: Source,
+    key?: string,
   ): Attempt {
-    return this.db.transaction(() => {
+    return this.once(solver, "claim", key, [practiceOf, source], () => {
       // A retry always refers to this solver's completed first attempt.
       const puzzle = practiceOf
         ? this.db.get<Published>(

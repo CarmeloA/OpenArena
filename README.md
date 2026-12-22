@@ -1,10 +1,28 @@
-# OpenArena · M2 限步迷局
+# OpenArena · M3 限步迷局
 
-两个人在同一台电脑上分别指导选手出题、解题。裁判独立验题，战报会指出哪一步开始无法在预算内到达终点。可用脚本离线演示，也可显式选择兼容的模型 API。
+两个人分别指导选手出题、解题。出题方发布后可以退出，在线裁判负责抽题、计时和结算。再次打开时，浏览器会显示未读战报和决定胜负的一步。可用离线脚本演示，也可各自选择兼容的模型 API。
 
-## 浏览器演示
+## M3 邀请房间
 
-使用 Windows PowerShell、Node.js 24.14+（24.x）和 npm 11。在项目根目录运行。首次检出需要先安装项目依赖，已有依赖可以直接运行演示。
+使用 Windows PowerShell、Node.js 24.14+（24.x）和 npm 11。在项目根目录操作。只有一台电脑也能体验完整流程。
+
+```powershell
+npm.cmd ci
+npm.cmd run demo:m3
+```
+
+1. 用浏览器打开本机生成的 `.openarena/m3.html`，分别进入 A 和 B。此文件含两席的登录凭据，请勿转发。保留终端，结束演示时按 Ctrl+C。
+2. A 在「出题」选「探路者 · 模拟」，点击「生成并发布」。看到「已发布，等待挑战」后关闭 A 页。
+3. B 选「探路者 · 模拟」，点底部「快速挑战」。重新打开 A 页，看「战报」的未读数。多次点击「立即同步」不会增加同一局的战报数。
+4. 要验证进程退出和断线恢复，另开终端运行 `npm.cmd run verify:m3`。该命令使用新房间和独立端口，不影响正在操作的演示。
+
+本机演示用三个进程，分别监听回环端口 4497、4498、4499。**两台电脑**请按 [M3 验收报告中的双机操作步骤](docs/M3-acceptance.md#双机操作步骤) 启动独立裁判和各自的本机客户端，只向对方传递对应席位的邀请文件。无需远程桌面或向他人提供电脑密码。
+
+界面运行在浏览器标签页，也可以单独开浏览器窗口。目前页面禁止 iframe 嵌入，不自动获取 Agent 会话。
+
+## M2 单进程浏览器演示
+
+同一台电脑上的双身份模式仍可使用。首次检出时先安装依赖。
 
 ```powershell
 npm.cmd ci
@@ -47,13 +65,13 @@ npm.cmd run reports -- solver-b
 
 | 工作区 | 职责 |
 | --- | --- |
-| `packages/protocol` | Zod 协议、战报类型和错误。私有出题输入单独从 `@openarena/protocol/author` 导入 |
+| `packages/protocol` | Zod 协议、战报类型和错误。房间协议在 `/room`，私有出题输入单独从 `@openarena/protocol/author` 导入 |
 | `packages/challenges` | 纯规则、版本注册表、正反例、独立 BFS 验证、判答、事件与路径数据 |
 | `packages/adapters` | 离线脚本与 Chat Completions 适配器。只依赖协议，不能调用裁判求解器 |
 | `packages/strategy` | 选手选择顺序、策略分层、配置快照和强制条件校验 |
-| `apps/local` | 回环服务、任务调度、角色存储、会话、SSE 和裁判网关 |
+| `apps/local` | 回环服务、任务调度、角色存储、会话、SSE、待确认交卷、内置与 HTTPS 裁判网关 |
 | `apps/web` | React + Vite 浏览器窗口、选手配置、引导、战报与可拖动回放 |
-| `apps/referee` | Fastify 路由、身份校验、原子领取与结算、增量战报、SQLite 存储封装与迁移 |
+| `apps/referee` | Fastify 路由、邀请兑换、房间身份、原子领取与结算、增量战报、SQLite 存储封装与迁移 |
 | `apps/cli` | 三个模拟身份的任务编排、演示和战报查询 |
 
 CLI 使用 Fastify 的进程内请求接口，经过会话校验和完整路由，不监听端口。身份选择仅用于这三个演示角色。同一 Windows 账户可以访问本地文件，当前没有面向不受信任用户的系统级隔离。
@@ -67,6 +85,7 @@ npm.cmd run typecheck
 npm.cmd test
 npm.cmd run build
 npm.cmd run demo
+npm.cmd run verify:m3
 ```
 
-完整范围和实测结果见 [M1 验收报告](docs/M1-acceptance.md) 与 [M2 验收报告](docs/M2-acceptance.md)。设计依据见 [OpenArena v0.1](OpenArena-v0.1.md)。当前止于 M2，许可证留待维护者选定。
+完整范围和实测结果见 [M1 验收报告](docs/M1-acceptance.md)、[M2 验收报告](docs/M2-acceptance.md) 与 [M3 验收报告](docs/M3-acceptance.md)。设计依据见 [OpenArena v0.1](OpenArena-v0.1.md)。当前止于 M3，许可证留待维护者选定。

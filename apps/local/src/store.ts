@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { ArenaError, type Report } from "@openarena/protocol";
+import { ArenaError, type Report, type Answer } from "@openarena/protocol";
 import {
   defaultStrategy,
   scripts,
@@ -40,7 +40,61 @@ export class LocalStore {
         this.db.exec("ROLLBACK");
         throw e;
       }
-    } else if (version !== 1) throw new Error("本机存储版本不兼容");
+    }
+    if (version === 0 || version === 1) {
+      this.db.exec(
+        "BEGIN IMMEDIATE;" +
+          readFileSync(
+            new URL("../migrations/002_outbox.sql", import.meta.url),
+            "utf8",
+          ) +
+          "COMMIT;",
+      );
+    } else if (version !== 2) throw new Error("本机存储版本不兼容");
+  }
+  enqueue(job: Job, answer: Answer) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db
+        .prepare("INSERT INTO outbox VALUES(?,?,?,?,?)")
+        .run(
+          job.attemptId!,
+          job.id,
+          randomUUID(),
+          job.deadline!,
+          JSON.stringify(answer),
+        );
+      this.save(job, { phase: "queued" });
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  get queued() {
+    return this.db
+      .prepare("SELECT * FROM outbox ORDER BY deadline")
+      .all() as unknown as Array<{
+      job: string;
+      attempt: string;
+      request_key: string;
+      deadline: number;
+      payload: string;
+    }>;
+  }
+  confirm(attempt: string) {
+    const queued = this.queued.find((row) => row.attempt === attempt);
+    if (!queued) return;
+    const job = this.jobs.find((j) => j.id === queued.job)!;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db.prepare("DELETE FROM outbox WHERE attempt=?").run(attempt);
+      this.save(job, { phase: "settled" });
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
   }
   close() {
     this.db.close();

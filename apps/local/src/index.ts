@@ -16,11 +16,13 @@ import { validateEndpoint } from "@openarena/adapters";
 import { LocalStore } from "./store.js";
 import { Gateway } from "./gateway.js";
 import { Runner, type makeAdapter } from "./runner.js";
+import type { Remote } from "./remote.js";
 
 export interface Options {
   dir: string;
   origin: string;
-  tokens: Record<"A" | "B", string>;
+  tokens: Partial<Record<"A" | "B", string>>;
+  remote?: Remote;
   web?: string;
   factory?: typeof makeAdapter;
 }
@@ -40,6 +42,7 @@ export async function createLocal({
   tokens,
   web,
   factory,
+  remote,
 }: Options) {
   mkdirSync(dir, { recursive: true });
   const users = new Map(
@@ -49,9 +52,15 @@ export async function createLocal({
     ]),
   );
   const stores = [...users.values()];
-  const gateway = new Gateway(join(dir, "referee.sqlite"), stores);
+  const gateway = new Gateway(join(dir, "referee.sqlite"), stores, remote);
   const runner = new Runner(gateway, stores, factory);
-  await runner.recover();
+  try {
+    await runner.recover();
+  } catch (error) {
+    await gateway.close();
+    stores.forEach((s) => s.close());
+    throw error;
+  }
   const app = Fastify({ logger: false, bodyLimit: 8192 });
   const streams = new Set<ServerResponse>();
   app.addHook("preClose", async () => {
@@ -127,7 +136,15 @@ export async function createLocal({
       },
     );
   }
-  app.get("/local/state", async (req) => current(req).state(runner.busy));
+  app.get("/local/state", async (req) => {
+    const s = current(req);
+    return { ...s.state(runner.busy), ...gateway.status(s) };
+  });
+  app.post("/local/sync", async (req) => {
+    const s = current(req);
+    if (!runner.busy) await gateway.sync();
+    return gateway.status(s);
+  });
   app.get("/local/events", async (req, reply) => {
     const store = current(req);
     const { after } = parse(cursorSchema, req.query);

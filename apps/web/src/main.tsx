@@ -139,7 +139,9 @@ function Launch({
   const latest = s.jobs[0];
   const active =
     latest &&
-    !["failed", "cancelled", "published", "settled"].includes(latest.phase)
+    !["failed", "cancelled", "published", "settled", "queued"].includes(
+      latest.phase,
+    )
       ? latest
       : undefined;
   const observed =
@@ -278,7 +280,11 @@ function Launch({
                   </b>
                   <small>
                     {observed.error ??
-                      (report ? explain(report) : "可用另一身份解题。")}
+                      (report
+                        ? explain(report)
+                        : observed.phase === "queued"
+                          ? "已保存答案，截止前自动重传。以裁判结算为准。"
+                          : "可用另一身份解题。")}
                   </small>
                   {report && (
                     <button className="textButton" onClick={() => open(report)}>
@@ -397,6 +403,7 @@ function Launch({
               disabled={
                 !!(
                   s.busy ||
+                  (s.room && (!s.room.online || s.room.queued > 0)) ||
                   sending ||
                   !profile ||
                   (profile.kind === "http" && !consent)
@@ -495,7 +502,7 @@ function App() {
           <div className="identity">
             <span className="status">
               <i />
-              {error ? "重新连接" : "本机在线"}
+              {error ? "重新连接" : s.room ? "本机服务在线" : "本机在线"}
             </span>
             <b>{s.identity}</b>
             <span>身份 {s.identity}</span>
@@ -503,6 +510,35 @@ function App() {
         </div>
       </header>
       <main className="frame">
+        {s.room && (
+          <section
+            className={"roomBar panel " + (s.room.online ? "" : "disconnected")}
+          >
+            <div>
+              <b>邀请房间 · {s.room.name}</b>{" "}
+              <small>
+                #{s.room.id.slice(0, 8)}　身份 {s.identity}　·　战报游标{" "}
+                {s.room.cursor}
+              </small>
+            </div>
+            <span>
+              {s.room.online ? "裁判已连接" : "裁判离线，自动重连中"}
+              {s.room.queued > 0
+                ? " · 交卷待确认 " + s.room.queued + " 份"
+                : ""}
+              {!s.room.online && (
+                <small>{s.room.issue}。可查看已同步的战报。</small>
+              )}
+            </span>
+            <button
+              className="secondary"
+              disabled={s.busy}
+              onClick={() => act(() => request("sync"))}
+            >
+              立即同步
+            </button>
+          </section>
+        )}
         {page === "arena" && (
           <Launch
             key={retry?.r.seq ?? 0}

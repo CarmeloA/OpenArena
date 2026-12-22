@@ -11,6 +11,8 @@ import {
 import type { Limits } from "@openarena/challenges";
 import { Arena } from "./arena.js";
 import { SqliteStorage } from "./storage.js";
+import type { Room } from "@openarena/protocol/room";
+import { RoomAccess } from "./access.js";
 
 export interface RefereeOptions {
   filename: string;
@@ -18,6 +20,7 @@ export interface RefereeOptions {
   clock?: () => number;
   limits?: Limits;
   labels?: ReadonlyMap<string, string>;
+  hosted?: { room: Room; key: string };
 }
 
 export function createReferee(options: RefereeOptions) {
@@ -31,15 +34,58 @@ export function createReferee(options: RefereeOptions) {
     db.close();
     throw error;
   }
-  const app = Fastify({ logger: false, bodyLimit: 4096 });
+  const access = options.hosted
+    ? new RoomAccess(db, options.hosted.room)
+    : undefined;
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 4096,
+    requestTimeout: 10000,
+    ...(options.hosted
+      ? {
+          https: {
+            key: options.hosted.key,
+            cert: options.hosted.room.cert,
+            minVersion: "TLSv1.2" as const,
+          },
+        }
+      : {}),
+  });
   app.addHook("onClose", async () => db.close());
+  if (access) {
+    const timer = setInterval(() => arena.sweep(clock()), 1000);
+    timer.unref();
+    app.addHook("onClose", async () => clearInterval(timer));
+    app.post("/v1/join", async (req) => access.exchange(req.body, clock()));
+    app.get("/v1/me", async (req) => ({
+      roomId: access.room.id,
+      seat: access.authenticate(req.headers.authorization!.slice(7))!.seat,
+    }));
+  }
   const users = new WeakMap<FastifyRequest, string>();
-  app.addHook("onRequest", async (request) => {
+  app.addHook("onRequest", async (request, reply) => {
+    if (access) {
+      reply.header("Cache-Control", "no-store");
+      if (request.headers.origin)
+        throw new ArenaError("ORIGIN", "请通过本机后台连接房间", 403);
+      if (request.routeOptions.url === "/v1/join") return;
+    }
     const auth = request.headers.authorization;
-    const user = auth?.startsWith("Bearer ") && sessions.get(auth.slice(7));
+    const user =
+      auth?.startsWith("Bearer ") &&
+      (access
+        ? access.authenticate(auth.slice(7))?.user_id
+        : sessions.get(auth.slice(7)));
     if (!user) throw new ArenaError("UNAUTHORIZED", "需要有效会话", 401);
     users.set(request, user);
   });
+  function keyFor(req: FastifyRequest) {
+    const raw = req.headers["idempotency-key"];
+    if (!access && raw === undefined) return undefined;
+    const key = keySchema.safeParse(raw);
+    if (!key.success) throw new ArenaError("BAD_KEY", "需要有效幂等键");
+    return key.data;
+  }
   app.setErrorHandler((error, _, reply) => {
     if (error instanceof ArenaError)
       return reply
@@ -71,14 +117,23 @@ export function createReferee(options: RefereeOptions) {
       req.body,
       clock(),
       capability.data,
+      keyFor(req),
     );
     return reply.code(201).send(result);
   });
   app.post("/v1/attempts", async (req, reply) => {
     const claim = claimSchema.safeParse(req.body ?? {});
     if (!claim.success) throw new ArenaError("BAD_CLAIM", "领取参数无效");
+    if (
+      access &&
+      claim.data.source &&
+      (!/^(script|http)\.v[1-9]\d{0,8}$/.test(claim.data.source.label) ||
+        !claim.data.source.label.startsWith(claim.data.source.capability + "."))
+    )
+      throw new ArenaError("BAD_SOURCE", "房间只接受公开的能力与配置版本");
     const now = clock();
     arena.sweep(now);
+    if (access) reply.header("x-arena-time", String(now));
     return reply
       .code(201)
       .send(
@@ -87,6 +142,7 @@ export function createReferee(options: RefereeOptions) {
           now,
           claim.data.practiceOf,
           claim.data.source,
+          keyFor(req),
         ),
       );
   });
@@ -95,16 +151,13 @@ export function createReferee(options: RefereeOptions) {
     async (req) => {
       // Arrival means a complete body, before judging. No client-supplied time.
       const received = clock();
-      const key = keySchema.safeParse(
-        req.headers["idempotency-key"] ?? randomUUID(),
-      );
-      if (!key.success) throw new ArenaError("BAD_KEY", "幂等键格式错误");
+      const key = keyFor(req) ?? randomUUID();
       try {
         return arena.answer(
           users.get(req)!,
           req.params.id,
           req.body,
-          key.data,
+          key,
           received,
         );
       } catch (error) {

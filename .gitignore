@@ -11,3 +11,10 @@ coverage/
 *.sqlite*
 *.log
 .openarena/
+*.invite.json
+host.json
+connection.json
+joining.json
+browser.txt
+sessions.json
+*.pem
