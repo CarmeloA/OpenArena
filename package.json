@@ -1,0 +1,28 @@
+{
+  "name": "openarena",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": "^24.14.0"
+  },
+  "scripts": {
+    "format": "prettier --write \"{apps,packages}/*/src/**/*.ts\" \"tests/**/*.ts\" vitest.config.ts",
+    "typecheck": "tsc -p tsconfig.check.json --noEmit",
+    "test": "vitest run",
+    "build": "tsc -b",
+    "demo": "npm run build --silent && node apps/cli/dist/index.js demo",
+    "reports": "npm run build --silent && node apps/cli/dist/index.js reports",
+    "cli": "npm run build --silent && node apps/cli/dist/index.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "customConditions": [
+      "source"
+    ]
+  },
+  "include": [
+    "apps/*/src",
+    "packages/*/src",
+    "tests",
+    "vitest.config.ts"
+  ]
+}

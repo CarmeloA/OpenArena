@@ -1,0 +1,18 @@
+{
+  "name": "@openarena/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@openarena/protocol": "0.1.0",
+    "@openarena/adapters": "0.1.0",
+    "@openarena/referee": "0.1.0"
+  }
+}
