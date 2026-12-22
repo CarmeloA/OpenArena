@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "src",
+    "outDir": ".types",
+    "tsBuildInfoFile": ".types/build.tsbuildinfo",
+    "jsx": "react-jsx",
+    "emitDeclarationOnly": true,
+    "types": [
+      "vite/client"
+    ]
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../packages/protocol"
+    },
+    {
+      "path": "../../packages/strategy"
+    }
+  ]
+}

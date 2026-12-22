@@ -6,6 +6,7 @@ import {
   cursorSchema,
   emptySchema,
   keySchema,
+  sourceSchema,
 } from "@openarena/protocol";
 import type { Limits } from "@openarena/challenges";
 import { Arena } from "./arena.js";
@@ -61,7 +62,16 @@ export function createReferee(options: RefereeOptions) {
     });
   });
   app.post("/v1/challenges", async (req, reply) => {
-    const result = arena.publish(users.get(req)!, req.body, clock());
+    const capability = sourceSchema.shape.capability.safeParse(
+      req.headers["x-arena-capability"] ?? "script",
+    );
+    if (!capability.success) throw new ArenaError("BAD_SOURCE", "选手类型无效");
+    const result = arena.publish(
+      users.get(req)!,
+      req.body,
+      clock(),
+      capability.data,
+    );
     return reply.code(201).send(result);
   });
   app.post("/v1/attempts", async (req, reply) => {
@@ -71,7 +81,14 @@ export function createReferee(options: RefereeOptions) {
     arena.sweep(now);
     return reply
       .code(201)
-      .send(arena.claim(users.get(req)!, now, claim.data.practiceOf));
+      .send(
+        arena.claim(
+          users.get(req)!,
+          now,
+          claim.data.practiceOf,
+          claim.data.source,
+        ),
+      );
   });
   app.post<{ Params: { id: string } }>(
     "/v1/attempts/:id/answer",

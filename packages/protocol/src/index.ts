@@ -25,7 +25,13 @@ export const publicMazeSchema = z.strictObject({
   ...mazeFields,
   rules: z.string().min(1),
 });
+export const sourceSchema = z.strictObject({
+  capability: z.enum(["script", "http"]),
+  label: z.string().regex(/^[a-z0-9-]{1,64}\.v\d+$/),
+});
+export type Source = z.infer<typeof sourceSchema>;
 export const claimSchema = z.strictObject({
+  source: sourceSchema.optional(),
   practiceOf: z.string().uuid().optional(),
 });
 export const cursorSchema = z.strictObject({
@@ -72,7 +78,8 @@ export type Report = {
   type: PublicChallenge["type"];
   mode: "first" | "practice";
   player: string;
-  capability: "script";
+  capability: Source["capability"];
+  authorCapability: Source["capability"];
   claimedAt: number;
   submittedAt: number | null;
   settledAt: number;

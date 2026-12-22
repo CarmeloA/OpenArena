@@ -30,7 +30,15 @@ export class SqliteStorage implements Storage {
               "utf8",
             ),
           );
-        } else if (version !== 1) {
+        }
+        if (version === 0 || version === 1) {
+          this.db.exec(
+            readFileSync(
+              new URL("../migrations/002_sources.sql", import.meta.url),
+              "utf8",
+            ),
+          );
+        } else if (version !== 2) {
           throw new Error("数据库版本不支持，请检查裁判版本");
         }
       });

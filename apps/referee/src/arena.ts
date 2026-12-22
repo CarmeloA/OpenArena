@@ -5,6 +5,7 @@ import {
   type Report,
   type ReportPage,
   type Result,
+  type Source,
 } from "@openarena/protocol";
 import { rulesFor, type Limits } from "@openarena/challenges";
 import type { Storage } from "./storage.js";
@@ -27,6 +28,7 @@ type ReportRow = Lease & {
   mode: Report["mode"];
   profile: string;
   capability: Report["capability"];
+  author_capability: Report["authorCapability"];
   claimed_at: number;
   submitted_at: number | null;
   settled_at: number;
@@ -57,7 +59,12 @@ export class Arena {
     );
   }
 
-  publish(author: string, data: unknown, now: number) {
+  publish(
+    author: string,
+    data: unknown,
+    now: number,
+    capability: Source["capability"] = "script",
+  ) {
     const type =
       data && typeof data === "object" && "type" in data
         ? data.type
@@ -75,8 +82,8 @@ export class Arena {
       this.db.run("INSERT OR IGNORE INTO users VALUES (?)", author);
       this.db.run(
         `INSERT INTO challenges
-        (id,author,type,version,canonical,public_json,proof_json,status,created_at,expires_at)
-        VALUES (?,?,?,?,?,?,?,'published',?,?)`,
+        (id,author,type,version,canonical,public_json,proof_json,status,created_at,expires_at,author_capability)
+        VALUES (?,?,?,?,?,?,?,'published',?,?,?)`,
         id,
         author,
         rules.type,
@@ -86,13 +93,19 @@ export class Arena {
         JSON.stringify(rules.proof(submission)),
         now,
         now + DAY,
+        capability,
       );
       this.event(id, null, "published", now);
       return { id };
     });
   }
 
-  claim(solver: string, now: number, practiceOf?: string): Attempt {
+  claim(
+    solver: string,
+    now: number,
+    practiceOf?: string,
+    source?: Source,
+  ): Attempt {
     return this.db.transaction(() => {
       // A retry always refers to this solver's completed first attempt.
       const puzzle = practiceOf
@@ -129,12 +142,13 @@ export class Arena {
       this.db.run(
         `INSERT INTO attempts
         (id,challenge_id,solver,mode,profile,capability,claimed_at,deadline)
-        VALUES (?,?,?,?,?,'script',?,?)`,
+        VALUES (?,?,?,?,?,?,?,?)`,
         attemptId,
         puzzle.id,
         solver,
         practiceOf ? "practice" : "first",
-        this.labels.get(solver) ?? "script.v1",
+        source?.label ?? this.labels.get(solver) ?? "script.v1",
+        source?.capability ?? "script",
         now,
         deadline,
       );
@@ -260,7 +274,7 @@ export class Arena {
 
   reports(user: string, after: number): ReportPage {
     const rows = this.db.all<ReportRow>(
-      `SELECT e.seq,c.type,c.author,a.*
+      `SELECT e.seq,c.type,c.author,c.author_capability,a.*
       FROM events e JOIN attempts a ON e.attempt_id=a.id JOIN challenges c ON c.id=a.challenge_id
       WHERE e.kind='settled' AND e.seq>? AND (c.author=? OR a.solver=?)
       ORDER BY e.seq LIMIT 100`,
@@ -280,6 +294,7 @@ export class Arena {
         type: row.type,
         player: row.profile,
         capability: row.capability,
+        authorCapability: row.author_capability,
         claimedAt: row.claimed_at,
         deadline: row.deadline,
         submittedAt: row.submitted_at,
