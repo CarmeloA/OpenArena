@@ -175,6 +175,9 @@ export function createReferee(options: RefereeOptions) {
       return arena.abandon(users.get(req)!, req.params.id, clock());
     },
   );
+  app.get("/v1/match", async (req) => ({
+    role: arena.suggestRole(users.get(req)!, clock()),
+  }));
   app.get("/v1/reports", async (req) => {
     const cursor = cursorSchema.safeParse(req.query);
     if (!cursor.success)

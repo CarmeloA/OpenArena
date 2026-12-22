@@ -14,7 +14,7 @@ import {
   publishReply,
 } from "@openarena/protocol/room";
 import type { Submission } from "@openarena/protocol/author";
-import type { Profile, Job } from "@openarena/strategy";
+import { roleSchema, type Profile, type Job } from "@openarena/strategy";
 import type { LocalStore } from "./store.js";
 import type { Remote } from "./remote.js";
 
@@ -109,6 +109,10 @@ export class Gateway {
       "idempotency-key": randomUUID(),
     });
     return publishReply.parse(reply.data);
+  }
+  async match(s: LocalStore) {
+    const { data } = await this.send(s, "/v1/match");
+    return { role: roleSchema.parse((data as { role: unknown }).role) };
   }
   async claim(
     s: LocalStore,

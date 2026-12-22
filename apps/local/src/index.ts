@@ -140,6 +140,7 @@ export async function createLocal({
     const s = current(req);
     return { ...s.state(runner.busy), ...gateway.status(s) };
   });
+  app.get("/local/match", async (req) => gateway.match(current(req)));
   app.post("/local/sync", async (req) => {
     const s = current(req);
     if (!runner.busy) await gateway.sync();

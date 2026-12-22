@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ArrowLeft,
   Check,
   Plus,
   SlidersHorizontal,
@@ -124,15 +123,7 @@ const initial: ProfileInput = {
   timeout: 45,
   calls: 2,
 };
-export function Settings({
-  s,
-  act,
-  back,
-}: {
-  s: State;
-  act: Act;
-  back: () => void;
-}) {
+export function Settings({ s, act }: { s: State; act: Act }) {
   const [edit, setEdit] = useState<string>();
   const [p, setP] = useState(initial);
   const [choices, select] = useState<Choices>(s.choices);
@@ -157,16 +148,39 @@ export function Settings({
   }
   return (
     <>
-      <div className="heading">
-        <h1>选手与策略</h1>
-        <button className="quiet" onClick={back}>
-          <ArrowLeft /> 返回竞技场
-        </button>
-      </div>
-      <div className="settings">
-        <div className="stack">
-          <section className="panel padded stack">
-            <h2>本机选手</h2>
+      <h1>设置</h1>
+      <div className="preferences stack">
+        {s.room && (
+          <details className="drawer">
+            <summary>
+              邀请房间 · {s.room.name}
+              <ChevronRight />
+            </summary>
+            <div className="stack">
+              <small>
+                #{s.room.id.slice(0, 8)} · 身份 {s.identity} · 战报游标{" "}
+                {s.room.cursor} · 待交卷 {s.room.queued}
+              </small>
+              <p>{s.room.online ? "裁判已连接" : s.room.issue}</p>
+              <small>
+                邀请好友时，请让裁判管理员私下传递对方席位的一次性邀请文件。请勿分享本机登录入口。
+              </small>
+              <button
+                className="secondary"
+                disabled={s.busy}
+                onClick={() => act(() => request("sync", {}))}
+              >
+                立即同步
+              </button>
+            </div>
+          </details>
+        )}
+        <details className="drawer">
+          <summary>
+            本机选手与模型
+            <ChevronRight />
+          </summary>
+          <div className="stack">
             {s.profiles.map(({ id, version, kind, ...profile }) => (
               <button
                 key={id}
@@ -269,9 +283,14 @@ export function Settings({
                 </div>
               </form>
             )}
-          </section>
-          <section className="panel padded stack">
-            <h2>选手偏好</h2>
+          </div>
+        </details>
+        <details className="drawer">
+          <summary>
+            选手偏好
+            <ChevronRight />
+          </summary>
+          <div className="stack">
             {(["default", "author", "solver"] as const).map((k) => (
               <label key={k}>
                 {
@@ -299,53 +318,60 @@ export function Settings({
             >
               保存选手偏好
             </button>
-          </section>
-        </div>
-        <section className="panel padded stack">
-          <h2>
-            <SlidersHorizontal /> 常用策略 <small>v{s.version}</small>
-          </h2>
-          <small>
-            按通用、角色、本局的顺序传达。自然语言只作为偏好，强制条件取交集，违规会在本机拒绝。
-          </small>
-          {(["common", "author", "solver"] as const).map((k) => {
-            const change = (v: Instruction) => update({ ...draft, [k]: v });
-            return (
-              <div key={k} className="stack strategy">
-                <label>
-                  {
+          </div>
+        </details>
+        <details className="drawer">
+          <summary>
+            <SlidersHorizontal />
+            常用策略 · v{s.version}
+            <ChevronRight />
+          </summary>
+          <div className="stack">
+            <small>
+              按通用、角色、本局的顺序传达。自然语言只作为偏好，强制条件取交集，违规会在本机拒绝。
+            </small>
+            {(["common", "author", "solver"] as const).map((k) => {
+              const change = (v: Instruction) => update({ ...draft, [k]: v });
+              return (
+                <div key={k} className="stack strategy">
+                  <label>
                     {
-                      common: "通用策略",
-                      author: "限步迷局 · 出题",
-                      solver: "限步迷局 · 解题",
-                    }[k]
-                  }
-                  <textarea
-                    maxLength={400}
-                    value={draft[k].text}
-                    onChange={(e) =>
-                      change({ ...draft[k], text: e.target.value })
+                      {
+                        common: "通用策略",
+                        author: "限步迷局 · 出题",
+                        solver: "限步迷局 · 解题",
+                      }[k]
                     }
+                    <textarea
+                      maxLength={400}
+                      value={draft[k].text}
+                      onChange={(e) =>
+                        change({ ...draft[k], text: e.target.value })
+                      }
+                    />
+                  </label>
+                  <Constraints
+                    value={draft[k]}
+                    change={change}
+                    {...(k === "common" ? {} : { role: k })}
                   />
-                </label>
-                <Constraints
-                  value={draft[k]}
-                  change={change}
-                  {...(k === "common" ? {} : { role: k })}
-                />
-              </div>
-            );
-          })}
-          <button
-            className="primary"
-            onClick={() =>
-              act(() => request("strategy", draft), "策略已保存，下次自动沿用")
-            }
-          >
-            <Check />
-            保存策略
-          </button>
-        </section>
+                </div>
+              );
+            })}
+            <button
+              className="primary"
+              onClick={() =>
+                act(
+                  () => request("strategy", draft),
+                  "策略已保存，下次自动沿用",
+                )
+              }
+            >
+              <Check />
+              保存策略
+            </button>
+          </div>
+        </details>
       </div>
     </>
   );

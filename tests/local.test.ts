@@ -1,3 +1,4 @@
+import { plan, headline, resultFor, liveJob } from "../apps/web/src/flow.js";
 import { tmpdir } from "node:os";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -397,4 +398,46 @@ it("在旧裁判库上迁移，不重写已有模拟记录", async () => {
     capability: "script",
     authorCapability: "script",
   });
+});
+it("极简流程保留首轮和原指导，练习成功不改写防守结果", async () => {
+  await publish();
+  expect((await req("B", "match")).json()).toEqual({ role: "solver" });
+  await start("B", "solver", {
+    note: { ...emptyInstruction(), text: "先向右探索" },
+  });
+  const first = await idle("B");
+  const r = first.reports[0]!,
+    job = first.jobs[0]!;
+  expect(headline(resultFor(job, first.reports)!)).toBe("未能破解");
+  const next = plan("solver", { r, job, change: true });
+  expect(next.player).toBe("follow");
+  expect(next.note.text).toBe("先向右探索");
+  expect(next.practice).toBe(r.attemptId);
+  await start("B", "solver", {
+    practiceOf: next.practice,
+    note: { ...next.note, text: "先向下探索" },
+  });
+  const second = await idle("B");
+  expect(liveJob(second.jobs)).toBeUndefined();
+  expect(headline(resultFor(second.jobs[0]!, second.reports)!)).toBe(
+    "破解成功",
+  );
+  const author = await state("A");
+  expect(headline(resultFor(author.jobs[0]!, author.reports)!)).toBe(
+    "防守成功",
+  );
+  expect(
+    plan("solver", {
+      r: second.reports[0]!,
+      job: second.jobs[0]!,
+      change: false,
+    }).practice,
+  ).toBe(r.attemptId);
+  expect(
+    plan("author", {
+      r: author.reports[0]!,
+      job: author.jobs[0]!,
+      change: false,
+    }).practice,
+  ).toBeUndefined();
 });

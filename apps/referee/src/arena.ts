@@ -10,6 +10,11 @@ import {
 import { rulesFor, type Limits } from "@openarena/challenges";
 import type { Storage } from "./storage.js";
 
+const availablePuzzle = `SELECT id,type,public_json FROM challenges c
+            WHERE status='published' AND expires_at>? AND author<>?
+            AND NOT EXISTS(SELECT 1 FROM attempts a
+              WHERE a.challenge_id=c.id AND a.solver=? AND a.mode='first')
+            ORDER BY random() LIMIT 1`;
 const DAY = 86_400_000;
 const LEASE = 45_000;
 type Lease = {
@@ -139,6 +144,9 @@ export class Arena {
     });
   }
 
+  suggestRole(user: string, now: number) {
+    return this.db.get(availablePuzzle, now, user, user) ? "solver" : "author";
+  }
   claim(
     solver: string,
     now: number,
@@ -158,16 +166,7 @@ export class Arena {
             solver,
             now,
           )
-        : this.db.get<Published>(
-            `SELECT id,type,public_json FROM challenges c
-            WHERE status='published' AND expires_at>? AND author<>?
-            AND NOT EXISTS(SELECT 1 FROM attempts a
-              WHERE a.challenge_id=c.id AND a.solver=? AND a.mode='first')
-            ORDER BY random() LIMIT 1`,
-            now,
-            solver,
-            solver,
-          );
+        : this.db.get<Published>(availablePuzzle, now, solver, solver);
       if (!puzzle)
         throw practiceOf
           ? new ArenaError("NOT_FOUND", "没有可用的首轮记录", 404)

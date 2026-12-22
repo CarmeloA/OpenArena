@@ -495,3 +495,18 @@ it("战报跨越 100 条分页，重复补拉保留未读与练习标记", async
     readFileSync(join(dir, "host", "A.invite.json"), "utf8"),
   ).not.toContain(a.connection.session);
 });
+it("推荐角色按本人可领取题目判断，不占题、不重置首轮", async () => {
+  await pair();
+  const role = async (peer: Remote) => (await peer.call("/v1/match")).data;
+  expect(await role(b)).toEqual({ role: "author" });
+  await publish();
+  expect(await role(a)).toEqual({ role: "author" });
+  const client = await local(b.connection);
+  expect((await client.request("match")).json()).toEqual({ role: "solver" });
+  expect(await role(b)).toEqual({ role: "solver" });
+  const lease = await claim();
+  expect(await role(b)).toEqual({ role: "author" });
+  await answer(lease.attemptId, "R");
+  expect(await role(b)).toEqual({ role: "author" });
+  expect((await reports(a)).reports).toHaveLength(1);
+});

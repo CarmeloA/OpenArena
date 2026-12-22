@@ -258,6 +258,7 @@ export function List({
               <span>
                 <b>
                   {r.role === "author" ? "出题 · " : "解题 · "}
+                  {r.role === "author" ? "对方" : ""}
                   {outcomes[r.outcome]} {!r.read && <em>未读</em>}
                 </b>
                 <small>
@@ -275,22 +276,24 @@ export function List({
       </div>
       {all && (
         <>
-          <h2>任务记录</h2>
-          <div className="panel listing">
-            {s.jobs.map((j) => (
-              <div key={j.id} className="reportRow">
-                <span>
-                  {phases[j.phase]} · {j.snapshot.profile.name} v
-                  {j.snapshot.profile.version}
-                  <small>
-                    {new Date(j.started).toLocaleString()} ·{" "}
-                    {time(j.updated - j.started)} {j.error}
-                  </small>
-                </span>
-              </div>
-            ))}
-            {!s.jobs.length && <div className="empty">暂无任务</div>}
-          </div>
+          <details className="drawer">
+            <summary>任务记录</summary>
+            <div className="panel listing">
+              {s.jobs.map((j) => (
+                <div key={j.id} className="reportRow">
+                  <span>
+                    {phases[j.phase]} · {j.snapshot.profile.name} v
+                    {j.snapshot.profile.version}
+                    <small>
+                      {new Date(j.started).toLocaleString()} ·{" "}
+                      {time(j.updated - j.started)} {j.error}
+                    </small>
+                  </span>
+                </div>
+              ))}
+              {!s.jobs.length && <div className="empty">暂无任务</div>}
+            </div>
+          </details>
         </>
       )}
     </section>

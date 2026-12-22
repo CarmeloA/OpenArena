@@ -8,8 +8,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const verify = process.argv.includes("--verify");
-const name = verify ? "check-" + randomUUID().slice(0, 8) : "demo";
-const base = verify ? 4597 : 4497;
+const compact = process.argv.includes("--compact");
+const name = verify
+  ? "check-" + randomUUID().slice(0, 8)
+  : compact
+    ? "mini"
+    : "demo";
+const base = verify ? 4597 : compact ? 4697 : 4497;
 const root = resolve(".openarena");
 const dir = (seat) => join(root, "clients", name, seat);
 const children = new Set();
@@ -92,7 +97,7 @@ async function run() {
   const a = await client("A");
   const b = await client("B");
   if (!verify) {
-    const path = join(root, "m3.html");
+    const path = join(root, compact ? "mini.html" : "m3.html");
     const links = ["A", "B"]
       .map(
         (seat) =>
@@ -103,8 +108,8 @@ async function run() {
       path,
       `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>OpenArena · 邀请房间</title>
       <style>body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#302659,#0c0d17 75%);color:#f7f5ff;text-align:center;font:16px system-ui}main{margin:auto;padding:18vh 20px}small{color:#77efd3;letter-spacing:3px}h1{font-size:40px}a{display:inline-block;padding:21px 36px;margin:12px;border-radius:14px;background:#805bee;color:white;text-decoration:none;font-weight:bold}a+a{background:#93e9d4;color:#122b33}p{line-height:1.8;color:#c1badb}</style>
-      <main><small>OPENARENA　/　M3</small><h1>邀请房间 · demo</h1><p>本机三进程联调。两个独立客户端，共用一个 HTTPS 裁判。</p>${links}
-      <p>A 发布后可以关闭页面。B 完成挑战后，重新打开 A 查看未读战报。<br>此入口仅供本机演示，含两席的浏览器凭据，请勿发送给他人。</p></main></html>`,
+      <main><small>OPENARENA</small><h1>限步迷局</h1><p>先用 A 出题，再用 B 解题。</p>${links}
+      <p>房间 ${name} · 本机演示入口，请勿转发。</p></main></html>`,
       { mode: 0o600 },
     );
     console.log("本机三进程演示已就绪，请打开 " + path + "。按 Ctrl+C 结束。");
